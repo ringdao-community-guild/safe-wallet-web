@@ -284,7 +284,8 @@ describe('AppsPage', () => {
     })
 
     it('Shows an error label if the app doesnt support Safe App functionality', async () => {
-      const INVALID_SAFE_APP_URL = 'https://google.com'
+      const INVALID_SAFE_APP_URL = 'https://example.com'
+      jest.spyOn(safeAppsService, 'fetchSafeAppFromManifest').mockRejectedValue(new Error('Invalid Safe App manifest'))
       render(<CustomSafeAppsPage />, {
         routerProps: {
           pathname: '/apps/custom',

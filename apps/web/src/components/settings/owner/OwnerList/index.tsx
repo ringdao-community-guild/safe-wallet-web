@@ -1,6 +1,7 @@
 import { jsonToCSV } from 'react-papaparse'
 import { type SafeState } from '@safe-global/store/gateway/AUTO_GENERATED/safes'
-// import EthHashInfo from '@/components/common/EthHashInfo'
+import EthHashInfo from '@/components/common/EthHashInfo'
+import { IS_DSAFE_GATEWAY } from '@/config/gateway'
 import { ReplaceOwnerFlow, RemoveOwnerFlow } from '@/components/tx-flow/flows'
 import useAddressBook from '@/hooks/useAddressBook'
 import useSafeInfo from '@/hooks/useSafeInfo'
@@ -20,6 +21,8 @@ import type { AddressBook } from '@/store/addressBookSlice'
 import tableCss from '@/components/common/EnhancedTable/styles.module.css'
 import NamedAddressInfo from '@/components/common/NamedAddressInfo'
 
+const OwnerAddressInfo = IS_DSAFE_GATEWAY ? EthHashInfo : NamedAddressInfo
+
 export const OwnerList = () => {
   const addressBook = useAddressBook()
   const { safe } = useSafeInfo()
@@ -36,7 +39,16 @@ export const OwnerList = () => {
         cells: {
           owner: {
             rawValue: address,
-            content: <NamedAddressInfo address={address} showCopyButton shortAddress={false} name={name} hasExplorer />,
+            content: (
+              <OwnerAddressInfo
+                address={address}
+                showCopyButton
+                shortAddress={false}
+                name={name || owner.name || undefined}
+                customAvatar={owner.logoUri || undefined}
+                hasExplorer
+              />
+            ),
           },
           actions: {
             rawValue: '',

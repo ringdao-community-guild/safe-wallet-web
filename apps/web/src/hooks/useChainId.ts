@@ -30,19 +30,17 @@ export const useUrlChainId = (): string | undefined => {
   return chains[shortName] || configs.find((item) => item.shortName === shortName)?.chainId
 }
 
-const useWalletChainId = (): string | undefined => {
-  const wallet = useWallet()
-  const { configs } = useChains()
-  const walletChainId =
-    wallet?.chainId && configs.some(({ chainId }) => chainId === wallet.chainId) ? wallet.chainId : undefined
-  return walletChainId
-}
-
 export const useChainId = (): string => {
   const urlChainId = useUrlChainId()
-  const walletChainId = useWalletChainId()
+  const wallet = useWallet()
+  const { configs } = useChains()
+  const defaultChainId = String(DEFAULT_CHAIN_ID)
 
-  return urlChainId || walletChainId || String(DEFAULT_CHAIN_ID)
+  if (urlChainId) return urlChainId
+  if (wallet?.chainId && configs.some(({ chainId }) => chainId === wallet.chainId)) return wallet.chainId
+  if (configs.some(({ chainId }) => chainId === defaultChainId)) return defaultChainId
+
+  return configs[0]?.chainId ?? defaultChainId
 }
 
 export default useChainId

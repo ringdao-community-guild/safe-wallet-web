@@ -4,11 +4,10 @@ import { buildApprovedNamespaces, buildAuthObject, getSdkError } from '@walletco
 import type Web3WalletType from '@reown/walletkit'
 import type { ProposalTypes, SessionTypes } from '@walletconnect/types'
 import { type JsonRpcResponse } from '@walletconnect/jsonrpc-utils'
-import uniq from 'lodash/uniq'
 
 import { IS_PRODUCTION, LS_NAMESPACE, WC_PROJECT_ID } from '@/config/constants'
 import { EIP155, SAFE_COMPATIBLE_EVENTS, SAFE_COMPATIBLE_METHODS, SAFE_WALLET_METADATA } from '../constants'
-import { getEip155ChainId, stripEip155Prefix } from './utils'
+import { getEip155ChainId } from './utils'
 import { invariant } from '@safe-global/utils/utils/helpers'
 
 const SESSION_ADD_EVENT = 'session_add' as WalletKitTypes.Event // Workaround: WalletConnect doesn't emit session_add event
@@ -20,8 +19,7 @@ function assertWeb3Wallet<T extends Web3WalletType | null>(web3Wallet: T): asser
 
 /**
  * An abstraction over the WalletConnect SDK to simplify event subscriptions
- * and add workarounds for dapps requesting wrong required chains.
- * Should be kept stateless exept for the web3Wallet instance.
+ * Should be kept stateless except for the web3Wallet instance.
  */
 class WalletConnectWallet {
   private web3Wallet: Web3WalletType | null = null
@@ -81,29 +79,29 @@ class WalletConnectWallet {
   }
 
   private getNamespaces(proposal: WalletKitTypes.SessionProposal, currentChainId: string, safeAddress: string) {
-    // As workaround, we pretend to support all the required chains plus the current Safe's chain
-    const requiredChains = proposal.params.requiredNamespaces[EIP155]?.chains || []
-
-    const supportedChainIds = [currentChainId].concat(requiredChains.map(stripEip155Prefix))
-
-    const eip155ChainIds = supportedChainIds.map(getEip155ChainId)
-    const eip155Accounts = eip155ChainIds.map((eip155ChainId) => `${eip155ChainId}:${safeAddress}`)
-
-    // Don't include optionalNamespaces methods/events
-    const methods = uniq((proposal.params.requiredNamespaces[EIP155]?.methods || []).concat(SAFE_COMPATIBLE_METHODS))
-    const events = uniq((proposal.params.requiredNamespaces[EIP155]?.events || []).concat(SAFE_COMPATIBLE_EVENTS))
-
-    return buildApprovedNamespaces({
-      proposal: proposal.params,
+    const chain = getEip155ChainId(currentChainId)
+    const optionalNamespaces = Object.fromEntries(
+      Object.entries(proposal.params.optionalNamespaces ?? {}).filter(
+        ([key, namespace]) => key === chain || (key === EIP155 && namespace.chains?.includes(chain)),
+      ),
+    )
+    invariant(
+      Object.keys(proposal.params.requiredNamespaces).length || Object.keys(optionalNamespaces).length,
+      'No compatible WalletConnect namespace',
+    )
+    const namespaces = buildApprovedNamespaces({
+      proposal: { ...proposal.params, optionalNamespaces },
       supportedNamespaces: {
         [EIP155]: {
-          chains: eip155ChainIds,
-          accounts: eip155Accounts,
-          methods,
-          events,
+          chains: [chain],
+          accounts: [`${chain}:${safeAddress}`],
+          methods: SAFE_COMPATIBLE_METHODS,
+          events: SAFE_COMPATIBLE_EVENTS,
         },
       },
     })
+    invariant(namespaces[EIP155]?.accounts.length, 'No compatible Safe account')
+    return namespaces
   }
 
   public async approveSession(
@@ -123,7 +121,9 @@ class WalletConnectWallet {
       sessionProperties,
     })
 
-    await this.chainChanged(session.topic, currentChainId)
+    if (namespaces[EIP155].events.includes('chainChanged')) {
+      await this.chainChanged(session.topic, currentChainId)
+    }
 
     // Workaround: WalletConnect doesn't have a session_add event
     // and we want to update our state inside the useWalletConnectSessions hook
@@ -166,11 +166,9 @@ class WalletConnectWallet {
       })
     }
 
-    // Switch to the new chain
-    await this.chainChanged(session.topic, chainId)
-
-    // Switch to the new Safe
-    await this.accountsChanged(session.topic, chainId, safeAddress)
+    const events = session.namespaces[EIP155].events
+    if (events.includes('chainChanged')) await this.chainChanged(session.topic, chainId)
+    if (events.includes('accountsChanged')) await this.accountsChanged(session.topic, chainId, safeAddress)
   }
 
   public async updateSessions(chainId: string, safeAddress: string) {

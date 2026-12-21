@@ -2,6 +2,7 @@ import { Box, Tooltip, Button, SvgIcon } from '@mui/material'
 import { formatDistanceToNow } from 'date-fns'
 import { useChainsGetIndexingStatusV1Query } from '@safe-global/store/gateway/AUTO_GENERATED/chains'
 import useChainId from '@/hooks/useChainId'
+import { IS_DSAFE_GATEWAY } from '@/config/gateway'
 import { OpenInNewRounded } from '@mui/icons-material'
 
 const STATUS_PAGE = 'https://status.safe.global'
@@ -15,6 +16,7 @@ const useIndexingStatus = () => {
     { chainId },
     {
       pollingInterval: POLL_INTERVAL,
+      skip: IS_DSAFE_GATEWAY,
       skipPollingIfUnfocused: true,
     },
   )

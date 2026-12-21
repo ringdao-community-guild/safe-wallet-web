@@ -103,6 +103,38 @@ describe('WalletConnectWallet', () => {
   })
 
   describe('approveSession', () => {
+    const namespace = { chains: ['eip155:46'], methods: ['eth_requestAccounts'], events: [] }
+
+    it.each([
+      {},
+      { eip155: { ...namespace, chains: ['eip155:1'] } },
+      { eip155: { ...namespace, methods: ['eth_signTransaction'] } },
+      { eip155: { ...namespace, events: ['disconnect'] } },
+    ])('rejects empty or unsupported requirements %j', async (requiredNamespaces) => {
+      const proposal = { params: { requiredNamespaces } } as unknown as WalletKitTypes.SessionProposal
+      await expect(wallet.approveSession(proposal, '46', toBeHex('0x123', 20))).rejects.toThrow()
+      expect((wallet as any).web3Wallet.approveSession).not.toHaveBeenCalled()
+    })
+
+    it('does not grant optional methods or emit events requested only for another chain', async () => {
+      const sdk = (wallet as any).web3Wallet as IWalletKit
+      jest.spyOn(sdk, 'approveSession').mockResolvedValue({ topic: 'topic' } as SessionTypes.Struct)
+      const proposal = {
+        params: {
+          requiredNamespaces: { eip155: namespace },
+          optionalNamespaces: {
+            eip155: { chains: ['eip155:1'], methods: ['personal_sign'], events: ['chainChanged'] },
+          },
+        },
+      } as unknown as WalletKitTypes.SessionProposal
+      const address = toBeHex('0x123', 20)
+      await wallet.approveSession(proposal, '46', address)
+      expect(sdk.approveSession).toHaveBeenCalledWith({
+        namespaces: { eip155: { ...namespace, accounts: [`eip155:46:${address}`] } },
+      })
+      expect(sdk.emitSessionEvent).not.toHaveBeenCalled()
+    })
+
     it('should approve the session with proposed required/optional chains/methods and required events', async () => {
       const approveSessionSpy = jest.spyOn((wallet as any).web3Wallet as IWalletKit, 'approveSession')
       approveSessionSpy.mockResolvedValue({
@@ -119,7 +151,7 @@ describe('WalletConnectWallet', () => {
           expiry: 789,
           requiredNamespaces: {
             eip155: {
-              chains: ['eip155:1'],
+              chains: ['eip155:43114'],
               methods: ['eth_sendTransaction', 'personal_sign'],
               events: ['chainChanged', 'accountsChanged'],
             },
@@ -127,7 +159,6 @@ describe('WalletConnectWallet', () => {
           optionalNamespaces: {
             eip155: {
               chains: ['eip155:43114', 'eip155:42161', 'eip155:8453', 'eip155:100', 'eip155:137', 'eip155:1101'],
-              // Not included as optional
               methods: [
                 'eth_sendTransaction',
                 'personal_sign',
@@ -153,26 +184,23 @@ describe('WalletConnectWallet', () => {
         },
       } as unknown as WalletKitTypes.SessionProposal
 
-      await wallet.approveSession(
-        proposal,
-        '43114', // Not in proposal, therefore not supported
-        toBeHex('0x123', 20),
-      )
+      await wallet.approveSession(proposal, '43114', toBeHex('0x123', 20))
 
       const namespaces = {
         eip155: {
-          chains: ['eip155:1', 'eip155:43114'],
+          chains: ['eip155:43114'],
           methods: [
-            'eth_sendTransaction',
             'personal_sign',
+            'eth_sendTransaction',
             'eth_accounts',
+            'eth_requestAccounts',
             'eth_sign',
             'eth_signTypedData',
             'eth_signTypedData_v4',
             'wallet_switchEthereumChain',
           ],
           events: ['chainChanged', 'accountsChanged'],
-          accounts: [`eip155:1:${toBeHex('0x123', 20)}`, `eip155:43114:${toBeHex('0x123', 20)}`],
+          accounts: [`eip155:43114:${toBeHex('0x123', 20)}`],
         },
       }
 
@@ -200,7 +228,6 @@ describe('WalletConnectWallet', () => {
           optionalNamespaces: {
             eip155: {
               chains: ['eip155:43114', 'eip155:42161', 'eip155:8453', 'eip155:100', 'eip155:137', 'eip155:1101'],
-              // Not included as optional
               methods: ['eth_sendTransaction', 'personal_sign', 'eth_accounts', 'eth_requestAccounts'],
               events: ['chainChanged', 'accountsChanged'],
             },
@@ -208,16 +235,12 @@ describe('WalletConnectWallet', () => {
         },
       } as unknown as WalletKitTypes.SessionProposal
 
-      await wallet.approveSession(
-        proposal,
-        '43114', // Not in proposal, therefore not supported
-        toBeHex('0x123', 20),
-      )
+      await wallet.approveSession(proposal, '43114', toBeHex('0x123', 20))
 
       const namespaces = {
         eip155: {
           chains: ['eip155:43114'],
-          methods: ['eth_accounts', 'personal_sign', 'eth_sendTransaction'],
+          methods: ['eth_accounts', 'eth_requestAccounts', 'personal_sign', 'eth_sendTransaction'],
           events: ['chainChanged', 'accountsChanged'],
           accounts: [`eip155:43114:${toBeHex('0x123', 20)}`],
         },
@@ -251,7 +274,7 @@ describe('WalletConnectWallet', () => {
             },
             pairingTopic: '0x3456',
             requiredNamespaces: {} as ProposalTypes.RequiredNamespaces,
-            optionalNamespaces: {} as ProposalTypes.OptionalNamespaces,
+            optionalNamespaces: { eip155: { ...namespace, chains: ['eip155:1'], events: ['chainChanged'] } },
             expiryTimestamp: 2,
           },
           verifyContext: {} as Verify.Context,
@@ -290,7 +313,7 @@ describe('WalletConnectWallet', () => {
               metadata: {} as SignClientTypes.Metadata,
             },
             requiredNamespaces: {} as ProposalTypes.RequiredNamespaces,
-            optionalNamespaces: {} as ProposalTypes.OptionalNamespaces,
+            optionalNamespaces: { eip155: { ...namespace, chains: ['eip155:1'] } },
             expiryTimestamp: 2,
           },
           verifyContext: {} as Verify.Context,
@@ -376,6 +399,7 @@ describe('WalletConnectWallet', () => {
           eip155: {
             chains: ['eip155:1'],
             accounts: [`eip155:1:${toBeHex('0x123', 20)}`],
+            events: [],
           },
         },
       } as unknown as SessionTypes.Struct
@@ -384,7 +408,7 @@ describe('WalletConnectWallet', () => {
 
       expect(updateSessionSpy).not.toHaveBeenCalled()
 
-      expect(emitSessionEventSpy).toHaveBeenCalledTimes(2)
+      expect(emitSessionEventSpy).not.toHaveBeenCalled()
     })
 
     it('should call emitSessionEvent with the correct parameters', async () => {
@@ -396,6 +420,7 @@ describe('WalletConnectWallet', () => {
           eip155: {
             chains: ['eip155:1', 'eip155:5'],
             accounts: [`eip155:1:${toBeHex('0x123', 20)}`],
+            events: ['chainChanged', 'accountsChanged'],
           },
         },
       } as unknown as SessionTypes.Struct

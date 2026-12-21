@@ -15,7 +15,7 @@ import type { WalletKitTypes } from '@reown/walletkit'
 import useSafeInfo from '@/hooks/useSafeInfo'
 import useSafeWalletProvider from '@/services/safe-wallet-provider/useSafeWalletProvider'
 import { IS_PRODUCTION } from '@/config/constants'
-import { getEip155ChainId, getPeerName, stripEip155Prefix } from '@/features/walletconnect/services/utils'
+import { getEip155ChainId, getPeerName } from '@/features/walletconnect/services/utils'
 import { trackRequest } from '@/features/walletconnect/services/tracking'
 import { wcPopupStore } from '@/features/walletconnect/components'
 import WalletConnectWallet from '@/features/walletconnect/services/WalletConnectWallet'
@@ -119,7 +119,6 @@ export const WalletConnectProvider = ({ children }: { children: ReactNode }) => 
 
       const { topic } = event
       const session = walletConnect.getActiveSessions().find((s) => s.topic === topic)
-      const requestChainId = stripEip155Prefix(event.params.chainId)
       const peerName = (session && getPeerName(session.peer)) || FALLBACK_PEER_NAME
 
       // Track requests
@@ -129,7 +128,7 @@ export const WalletConnectProvider = ({ children }: { children: ReactNode }) => 
 
       const getResponse = () => {
         // Get error if wrong chain
-        if (!session || requestChainId !== chainId) {
+        if (!session || event.params.chainId !== getEip155ChainId(chainId)) {
           if (session) {
             setError(getWrongChainError(peerName))
           }

@@ -31,7 +31,7 @@ const walletConnectV2 = (chain: ChainInfo) => {
       },
       themeMode: prefersDarkMode() ? 'dark' : 'light',
     },
-    requiredChains: [parseInt(chain.chainId)],
+    optionalChains: [Number(chain.chainId)],
     dappUrl: location.origin,
   })
 }

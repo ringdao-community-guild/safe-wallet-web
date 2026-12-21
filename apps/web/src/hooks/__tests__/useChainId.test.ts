@@ -12,6 +12,10 @@ jest.mock('next/navigation', () => ({
 }))
 
 describe('useChainId hook', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
   // Reset mocks before each test
   beforeEach(() => {
     ;(useParams as any).mockImplementation(() => ({}))
@@ -59,6 +63,17 @@ describe('useChainId hook', () => {
     expect(result.current).toBe('11155111')
   })
 
+  it.each([
+    [['46'], '46'],
+    [['46', '11155111'], '11155111'],
+    [[], '11155111'],
+  ] as [string[], string][])('selects a fallback for configured chains %j', (chainIds, expected) => {
+    jest.spyOn(useChains, 'default').mockReturnValue({ configs: chainIds.map((chainId) => ({ chainId }) as ChainInfo) })
+
+    const { result } = renderHook(() => useChainId())
+    expect(result.current).toBe(expected)
+  })
+
   it('should return the chainId based on the chain query', () => {
     ;(useParams as any).mockImplementation(() => ({
       chain: 'gno',
@@ -88,7 +103,7 @@ describe('useChainId hook', () => {
     )
 
     jest.spyOn(useChains, 'default').mockImplementation(() => ({
-      configs: [{ chainId: '1337' } as ChainInfo],
+      configs: [{ chainId: '11155111' } as ChainInfo, { chainId: '1337' } as ChainInfo],
     }))
 
     const { result } = renderHook(() => useChainId())

@@ -221,7 +221,7 @@ describe('tx-history-filter', () => {
         expect(result).toEqual({
           type: 'Incoming',
           filter: {
-            execution_date__gte: '1969-12-31T23:00:00.000Z',
+            execution_date__gte: new Date(1970, 0, 1).toISOString(),
             value: '123000000000000000000',
           },
         })
@@ -241,7 +241,7 @@ describe('tx-history-filter', () => {
           type: 'Outgoing',
           filter: {
             to: '0x1234567890123456789012345678901234567890',
-            execution_date__gte: '1969-12-31T23:00:00.000Z',
+            execution_date__gte: new Date(1970, 0, 1).toISOString(),
             value: '123',
             nonce: '123',
           },

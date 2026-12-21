@@ -1,5 +1,6 @@
 import type { ChainInfo } from '@safe-global/safe-gateway-typescript-sdk'
 import type { ProposalTypes, SessionTypes } from '@walletconnect/types'
+import { getChainsFromRequiredNamespaces } from '@walletconnect/utils'
 import { EIP155, BlockedBridges, WarnedBridges, WarnedBridgeNames } from '@/features/walletconnect/constants'
 
 export const isPairingUri = (uri: string): boolean => {
@@ -18,10 +19,9 @@ export const getSupportedEip155ChainIds = (
   requiredNamespaces: ProposalTypes.RequiredNamespaces,
   optionalNamespaces: ProposalTypes.OptionalNamespaces,
 ): Array<string> => {
-  const requiredChains = requiredNamespaces[EIP155]?.chains ?? []
-  const optionalChains = optionalNamespaces[EIP155]?.chains ?? []
-
-  return requiredChains.concat(optionalChains)
+  const requiredChains = getChainsFromRequiredNamespaces(requiredNamespaces)
+  if (requiredChains.length > 1) return []
+  return requiredChains.length ? requiredChains : getChainsFromRequiredNamespaces(optionalNamespaces ?? {})
 }
 
 export const getSupportedChainIds = (

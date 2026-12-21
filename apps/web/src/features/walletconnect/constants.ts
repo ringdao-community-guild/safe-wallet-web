@@ -2,6 +2,7 @@ import { BRAND_NAME } from '@/config/constants'
 
 export const SAFE_COMPATIBLE_METHODS = [
   'eth_accounts',
+  'eth_requestAccounts',
   'net_version',
   'eth_chainId',
   'personal_sign',
