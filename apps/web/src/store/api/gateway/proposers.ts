@@ -1,7 +1,14 @@
 import { buildQueryFn, gatewayApi } from '@/store/api/gateway/index'
+import { IS_DSAFE_GATEWAY } from '@/config/gateway'
 import { type fakeBaseQuery } from '@reduxjs/toolkit/query/react'
 import type { EndpointBuilder } from '@reduxjs/toolkit/query/react'
-import { deleteDelegate, deleteDelegateV2, postDelegate, postDelegateV2 } from '@safe-global/safe-client-gateway-sdk'
+import {
+  deleteDelegate,
+  deleteDelegateV2,
+  getDelegates as getDelegatesV1,
+  postDelegate,
+  postDelegateV2,
+} from '@safe-global/safe-client-gateway-sdk'
 import { getDelegates } from '@safe-global/safe-gateway-typescript-sdk'
 import type { Delegate, DelegateResponse } from '@safe-global/safe-gateway-typescript-sdk/dist/types/delegates'
 
@@ -10,6 +17,16 @@ export const proposerEndpoints = (
 ) => ({
   getProposers: builder.query<DelegateResponse, { chainId: string; safeAddress: string }>({
     queryFn({ chainId, safeAddress }) {
+      if (IS_DSAFE_GATEWAY) {
+        return buildQueryFn(async () => {
+          const page = await getDelegatesV1({ params: { path: { chainId }, query: { safe: safeAddress } } })
+          return {
+            next: page.next ?? undefined,
+            previous: page.previous ?? undefined,
+            results: page.results.map((delegate) => ({ ...delegate, safe: delegate.safe ?? undefined })),
+          }
+        })
+      }
       return buildQueryFn(() => getDelegates(chainId, { safe: safeAddress }))
     },
   }),

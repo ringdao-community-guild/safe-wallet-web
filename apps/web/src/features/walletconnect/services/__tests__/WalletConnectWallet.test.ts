@@ -127,7 +127,6 @@ describe('WalletConnectWallet', () => {
           optionalNamespaces: {
             eip155: {
               chains: ['eip155:43114', 'eip155:42161', 'eip155:8453', 'eip155:100', 'eip155:137', 'eip155:1101'],
-              // Not included as optional
               methods: [
                 'eth_sendTransaction',
                 'personal_sign',
@@ -166,6 +165,7 @@ describe('WalletConnectWallet', () => {
             'eth_sendTransaction',
             'personal_sign',
             'eth_accounts',
+            'eth_requestAccounts',
             'eth_sign',
             'eth_signTypedData',
             'eth_signTypedData_v4',
@@ -200,7 +200,6 @@ describe('WalletConnectWallet', () => {
           optionalNamespaces: {
             eip155: {
               chains: ['eip155:43114', 'eip155:42161', 'eip155:8453', 'eip155:100', 'eip155:137', 'eip155:1101'],
-              // Not included as optional
               methods: ['eth_sendTransaction', 'personal_sign', 'eth_accounts', 'eth_requestAccounts'],
               events: ['chainChanged', 'accountsChanged'],
             },
@@ -217,7 +216,7 @@ describe('WalletConnectWallet', () => {
       const namespaces = {
         eip155: {
           chains: ['eip155:43114'],
-          methods: ['eth_accounts', 'personal_sign', 'eth_sendTransaction'],
+          methods: ['eth_accounts', 'eth_requestAccounts', 'personal_sign', 'eth_sendTransaction'],
           events: ['chainChanged', 'accountsChanged'],
           accounts: [`eip155:43114:${toBeHex('0x123', 20)}`],
         },
