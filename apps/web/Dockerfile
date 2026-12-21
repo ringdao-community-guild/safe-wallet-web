@@ -15,16 +15,16 @@ RUN corepack enable
 RUN yarn config set httpTimeout 300000
 
 # Run any custom post-install scripts
-RUN yarn install --immutable
+RUN CYPRESS_INSTALL_BINARY=0 yarn install --immutable
 RUN yarn after-install
 
 # Set environment variables
 ENV NODE_ENV production
 ENV NEXT_TELEMETRY_DISABLED 1
-ENV PORT 3000
+ENV REVERSE_PROXY_UI_PORT=8080
 
 # Expose the port
-EXPOSE 3000
+EXPOSE 8080
 
 # Command to start the application
 CMD ["yarn", "static-serve"]

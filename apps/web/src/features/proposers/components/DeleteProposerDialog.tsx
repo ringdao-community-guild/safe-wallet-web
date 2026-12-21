@@ -1,6 +1,6 @@
 import CheckWallet from '@/components/common/CheckWallet'
 import Track from '@/components/common/Track'
-import { signProposerData, signProposerTypedData } from '@/features/proposers/utils/utils'
+import { signProposer } from '@/features/proposers/utils/utils'
 import NetworkWarning from '@/components/new-safe/create/NetworkWarning'
 import useWallet from '@/hooks/wallets/useWallet'
 import DeleteIcon from '@/public/images/common/delete.svg'
@@ -9,7 +9,6 @@ import { useAppDispatch } from '@/store'
 import { useDeleteProposerMutation } from '@/store/api/gateway'
 import { showNotification } from '@/store/notificationsSlice'
 import { shortenAddress } from '@safe-global/utils/utils/formatters'
-import { isEthSignWallet } from '@/utils/wallets'
 import type { Delegate } from '@safe-global/safe-gateway-typescript-sdk/dist/types/delegates'
 import React, { useState } from 'react'
 import {
@@ -58,11 +57,8 @@ const InternalDeleteProposer = ({ wallet, safeAddress, chainId, proposer }: Dele
     }
 
     try {
-      const shouldEthSign = isEthSignWallet(wallet)
       const signer = await getAssertedChainSigner(wallet.provider)
-      const signature = shouldEthSign
-        ? await signProposerData(proposer.delegate, signer)
-        : await signProposerTypedData(chainId, proposer.delegate, signer)
+      const { signature, shouldEthSign } = await signProposer(chainId, proposer.delegate, wallet, signer)
 
       await deleteProposer({
         chainId,
@@ -71,7 +67,7 @@ const InternalDeleteProposer = ({ wallet, safeAddress, chainId, proposer }: Dele
         safeAddress,
         signature,
         shouldEthSign,
-      })
+      }).unwrap()
 
       trackEvent(SETTINGS_EVENTS.PROPOSERS.SUBMIT_REMOVE_PROPOSER)
 

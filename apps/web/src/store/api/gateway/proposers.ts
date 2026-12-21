@@ -5,6 +5,7 @@ import type { EndpointBuilder } from '@reduxjs/toolkit/query/react'
 import {
   deleteDelegate,
   deleteDelegateV2,
+  deleteSafeDelegate,
   getDelegates as getDelegatesV1,
   postDelegate,
   postDelegateV2,
@@ -42,6 +43,15 @@ export const proposerEndpoints = (
     }
   >({
     queryFn({ chainId, safeAddress, delegateAddress, delegator, signature, shouldEthSign }) {
+      if (IS_DSAFE_GATEWAY) {
+        const path = { chainId, safeAddress, delegateAddress }
+        return buildQueryFn(() =>
+          deleteSafeDelegate({
+            params: { path },
+            body: { delegate: delegateAddress, safe: safeAddress, signature },
+          }),
+        )
+      }
       const options = {
         params: { path: { chainId, delegateAddress } },
         body: { safe: safeAddress, signature, delegator },
@@ -86,7 +96,7 @@ export const proposerEndpoints = (
         body: { delegate, delegator, label, signature, safe: safeAddress },
       }
 
-      return buildQueryFn(() => (shouldEthSign ? postDelegate(options) : postDelegateV2(options)))
+      return buildQueryFn(() => (IS_DSAFE_GATEWAY || shouldEthSign ? postDelegate(options) : postDelegateV2(options)))
     },
     // Optimistically update the cache and roll back in case the mutation fails
     async onQueryStarted({ chainId, safeAddress, delegate, delegator, label }, { dispatch, queryFulfilled }) {
