@@ -3,14 +3,15 @@ import CurrencySelect from '@/components/balances/CurrencySelect'
 
 describe('useCurrencies', () => {
   it('Should render the fetched', async () => {
-    const { user, getByRole, findAllByTestId, getByLabelText } = renderWithUserEvent(<CurrencySelect />)
+    const { user, getByRole, findByRole, getAllByTestId, getByLabelText } = renderWithUserEvent(<CurrencySelect />)
     const select = getByRole('combobox')
 
     expect(getByLabelText('USD')).toBeTruthy()
 
     await user.click(select)
 
-    const menuItems = await findAllByTestId('currency-item')
+    await findByRole('option', { name: 'GBP' })
+    const menuItems = getAllByTestId('currency-item')
 
     expect(menuItems.length).toBe(3)
     expect(menuItems[0]).toHaveTextContent('USD')
