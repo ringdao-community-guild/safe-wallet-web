@@ -8,6 +8,7 @@ import { useRouter } from 'next/router'
 import { type Eip1193Provider } from 'ethers'
 import { getNestedWallet } from '@/utils/nested-safe-wallet'
 import { sameAddress } from '@safe-global/utils/utils/addresses'
+import { getConnector, guardWalletConnect } from '@/hooks/wallets/walletConnectSession'
 
 export type SignerWallet = {
   provider: Eip1193Provider | null
@@ -30,7 +31,19 @@ const WalletProvider = ({ children }: { children: ReactNode }): ReactElement => 
   const web3ReadOnly = useWeb3ReadOnly()
   const router = useRouter()
   const onboardWallets = onboard?.state.get().wallets || []
-  const [wallet, setWallet] = useState<ConnectedWallet | null>(getConnectedWallet(onboardWallets))
+  const [connected, setWallet] = useState<ConnectedWallet | null>(getConnectedWallet(onboardWallets))
+  const wallet = useMemo(
+    () => connected && guardWalletConnect(connected, currentChain?.chainId ?? ''),
+    [connected, currentChain?.chainId],
+  )
+  const connector = connected && getConnector(connected)
+
+  useEffect(() => {
+    if (!connector || !onboard) return
+    const refresh = () => setWallet(getConnectedWallet(onboard.state.get().wallets))
+    connector.on('session_update', refresh)
+    return () => connector.removeListener('session_update', refresh)
+  }, [connector, onboard])
 
   const [signerAddress, setSignerAddress] = useState<string>()
 

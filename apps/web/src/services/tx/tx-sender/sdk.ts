@@ -7,7 +7,8 @@ import {
   sameString,
 } from '@safe-global/protocol-kit/dist/src/utils'
 import type { Eip1193Provider, JsonRpcSigner } from 'ethers'
-import { isHardwareWallet, isWalletConnect } from '@/utils/wallets'
+import { isHardwareWallet } from '@/utils/wallets'
+import { isWalletReady } from '@/hooks/wallets/walletConnectSession'
 import { OperationType, type SafeTransaction } from '@safe-global/types-kit'
 import { getChainConfig } from '@safe-global/safe-gateway-typescript-sdk'
 import { createWeb3, getWeb3ReadOnly } from '@/hooks/wallets/web3'
@@ -56,7 +57,7 @@ async function switchOrAddChain(walletProvider: ConnectedWallet['provider'], cha
     if (errorCode === UNKNOWN_CHAIN_ERROR_CODE || nestedErrorCode === UNKNOWN_CHAIN_ERROR_CODE) {
       const chain = await getChainConfig(chainId)
 
-      return walletProvider.request({
+      await walletProvider.request({
         method: 'wallet_addEthereumChain',
         params: [
           {
@@ -68,6 +69,10 @@ async function switchOrAddChain(walletProvider: ConnectedWallet['provider'], cha
           },
         ],
       })
+      if (Number(await walletProvider.request({ method: 'eth_chainId' })) !== Number(chainId)) {
+        await walletProvider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexChainId }] })
+      }
+      return
     }
 
     throw error
@@ -78,8 +83,7 @@ export const switchWalletChain = async (onboard: OnboardAPI, chainId: string): P
   const currentWallet = getConnectedWallet(onboard.state.get().wallets)
   if (!currentWallet) return null
 
-  // Onboard incorrectly returns WalletConnect's chainId, so it needs to be switched unconditionally
-  if (currentWallet.chainId === chainId && !isWalletConnect(currentWallet)) {
+  if (isWalletReady(currentWallet, chainId)) {
     return currentWallet
   }
 
@@ -90,22 +94,14 @@ export const switchWalletChain = async (onboard: OnboardAPI, chainId: string): P
     return wallets ? getConnectedWallet(wallets) : null
   }
 
-  // Onboard doesn't update immediately and otherwise returns a stale wallet if we directly get its state
-  return new Promise((resolve) => {
-    const source$ = onboard.state.select('wallets').subscribe((newWallets) => {
-      const newWallet = getConnectedWallet(newWallets)
-      if (newWallet && newWallet.chainId === chainId) {
-        source$.unsubscribe()
-        resolve(newWallet)
-      }
-    })
-
-    // Switch chain for all other wallets
-    switchOrAddChain(currentWallet.provider, chainId).catch(() => {
-      source$.unsubscribe()
-      resolve(currentWallet)
-    })
-  })
+  await switchOrAddChain(currentWallet.provider, chainId)
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const wallet = getConnectedWallet(onboard.state.get().wallets)
+    if (!wallet || wallet.address !== currentWallet.address || wallet.provider !== currentWallet.provider) break
+    if (isWalletReady(wallet, chainId)) return wallet
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`Switch to chain ${chainId} and reconnect your wallet to authorize it.`)
 }
 
 export const assertWalletChain = async (onboard: OnboardAPI, chainId: string): Promise<ConnectedWallet> => {
@@ -121,7 +117,7 @@ export const assertWalletChain = async (onboard: OnboardAPI, chainId: string): P
     throw new Error('No wallet connected.')
   }
 
-  if (newWallet.chainId !== chainId) {
+  if (!isWalletReady(newWallet, chainId)) {
     throw new Error('Wallet connected to wrong chain.')
   }
 
@@ -140,6 +136,12 @@ export const getUncheckedSigner = async (provider: Eip1193Provider) => {
 
 export const getSafeSDKWithSigner = async (provider: Eip1193Provider): Promise<Safe> => {
   const sdk = getAndValidateSafeSDK()
+
+  const expectedChainId = await sdk.getChainId()
+  const providerChainId = await provider.request({ method: 'eth_chainId' })
+  if (Number(providerChainId) !== Number(expectedChainId)) {
+    throw new Error(`Wallet connected to wrong chain. Switch to chain ${expectedChainId}.`)
+  }
 
   return sdk.connect({ provider })
 }

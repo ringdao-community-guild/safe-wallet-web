@@ -21,7 +21,7 @@ export const createOnboard = (
     // We cannot use ethers' toBeHex here as we do not want to pad it to an even number of characters.
     id: numberToHex(parseInt(cfg.chainId)),
     label: cfg.chainName,
-    rpcUrl: rpcConfig?.[cfg.chainId] || getRpcServiceUrl(cfg.rpcUri),
+    rpcUrl: rpcConfig?.[cfg.chainId] || getRpcServiceUrl(cfg.rpcUri) || cfg.publicRpcUri.value,
     token: cfg.nativeCurrency.symbol,
     color: cfg.theme.backgroundColor,
     publicRpcUrl: cfg.publicRpcUri.value,
@@ -31,7 +31,9 @@ export const createOnboard = (
   onboard = Onboard({
     wallets,
 
-    chains,
+    chains: chains.some(({ id }) => id === '0x1')
+      ? chains
+      : [...chains, { id: '0x1', label: 'Ethereum', token: 'ETH', rpcUrl: 'https://ethereum-rpc.publicnode.com' }],
 
     accountCenter: {
       mobile: { enabled: false },

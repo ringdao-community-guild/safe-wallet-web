@@ -121,6 +121,7 @@ describe('txSender', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.mocked(MockEip1193Provider.request).mockResolvedValue('0x4')
   })
 
   describe('createTx', () => {

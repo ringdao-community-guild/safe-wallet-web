@@ -4,7 +4,9 @@ import { Button, CircularProgress, Typography } from '@mui/material'
 import { useCurrentChain } from '@/hooks/useChains'
 import useOnboard from '@/hooks/wallets/useOnboard'
 import useIsWrongChain from '@/hooks/useIsWrongChain'
-import { switchWalletChain } from '@/services/tx/tx-sender/sdk'
+import { assertWalletChain } from '@/services/tx/tx-sender/sdk'
+import { useAppDispatch } from '@/store'
+import { showNotification } from '@/store/notificationsSlice'
 
 const ChainSwitcher = ({
   fullWidth,
@@ -16,14 +18,27 @@ const ChainSwitcher = ({
   const chain = useCurrentChain()
   const onboard = useOnboard()
   const isWrongChain = useIsWrongChain()
+  const dispatch = useAppDispatch()
   const [loading, setIsLoading] = useState<boolean>(false)
 
   const handleChainSwitch = useCallback(async () => {
     if (!onboard || !chain) return
     setIsLoading(true)
-    await switchWalletChain(onboard, chain.chainId)
-    setIsLoading(false)
-  }, [chain, onboard])
+    try {
+      await assertWalletChain(onboard, chain.chainId)
+    } catch {
+      dispatch(
+        showNotification({
+          title: 'Network switch required',
+          message: `Enable ${chain.chainName} in your wallet, switch to it and reconnect if needed.`,
+          groupKey: 'wallet-chain-switch',
+          variant: 'error',
+        }),
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }, [chain, dispatch, onboard])
 
   if (!isWrongChain) return null
 
