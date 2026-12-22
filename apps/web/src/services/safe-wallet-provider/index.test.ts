@@ -95,6 +95,14 @@ describe('SafeWalletProvider', () => {
   })
 
   describe('personal_sign', () => {
+    it('returns a JSON-RPC error when the wallet denies access', async () => {
+      const sdk = { signMessage: jest.fn().mockRejectedValue({ code: 4100, message: 'Reconnect your wallet' }) }
+      const provider = new SafeWalletProvider(safe, sdk as any)
+      await expect(
+        provider.request(1, { method: 'personal_sign', params: ['message', safe.safeAddress] } as any, {} as any),
+      ).resolves.toEqual({ id: 1, jsonrpc: '2.0', error: { code: -32000, message: 'Reconnect your wallet' } })
+    })
+
     it('should throw an error when the address is invalid', async () => {
       const sdk = {
         signMessage: jest.fn().mockResolvedValue({ signature: '0x123' }),

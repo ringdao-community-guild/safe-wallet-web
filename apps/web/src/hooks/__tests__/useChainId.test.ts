@@ -74,6 +74,12 @@ describe('useChainId hook', () => {
     expect(result.current).toBe(expected)
   })
 
+  it('keeps Darwinia selected for an Ethereum-only WalletConnect session', () => {
+    jest.spyOn(useWalletHook, 'default').mockReturnValue({ chainId: '1', label: 'WalletConnect' } as ConnectedWallet)
+    jest.spyOn(useChains, 'default').mockReturnValue({ configs: [{ chainId: '46' } as ChainInfo] })
+    expect(renderHook(() => useChainId()).result.current).toBe('46')
+  })
+
   it('should return the chainId based on the chain query', () => {
     ;(useParams as any).mockImplementation(() => ({
       chain: 'gno',
